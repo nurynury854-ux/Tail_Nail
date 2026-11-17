@@ -51,9 +51,22 @@ export function CheckoutSessionProvider({ children }: { children: React.ReactNod
     // visibilitychange for that — returning from a locked screen does not
     // reliably fire `focus`, and a stylist whose session quietly ended is
     // exactly the case where the calendar appears to stop updating.
-    const onFocus = () => refresh()
+    //
+    // Returning to a tab usually fires BOTH events, and on a desktop `focus`
+    // fires on every click back into the window; each check is a billed
+    // function call plus a DB read. One check per few seconds is plenty for
+    // these background re-checks (the context's refresh(), used right after
+    // login/logout, is not throttled).
+    let lastBackgroundCheckAt = 0
+    const recheck = () => {
+      const now = Date.now()
+      if (now - lastBackgroundCheckAt < 5_000) return
+      lastBackgroundCheckAt = now
+      refresh()
+    }
+    const onFocus = () => recheck()
     const onVisible = () => {
-      if (document.visibilityState === 'visible') refresh()
+      if (document.visibilityState === 'visible') recheck()
     }
     window.addEventListener('focus', onFocus)
     document.addEventListener('visibilitychange', onVisible)
