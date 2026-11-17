@@ -196,7 +196,7 @@ export default function LeavePage() {
         <div className="flex items-center justify-between mb-3">
           <h2 className="font-playfair text-lg text-charcoal">未來排休</h2>
           <span className="text-xs text-warmgray">
-            {liveStatus === 'live' ? '● 即時更新中' : liveStatus === 'polling' ? '○ 自動更新（每分鐘）' : ''}
+            {liveStatus === 'live' ? '● 即時更新中' : liveStatus === 'polling' ? '○ 自動更新（每5分鐘）' : ''}
           </span>
         </div>
         {loading ? (

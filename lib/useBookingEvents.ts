@@ -3,15 +3,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 
-// How long a page may go without a refetch. With no usable socket the poll IS
-// the update mechanism, so it stays at a minute (the on-screen "每分鐘" label
-// promises that). While the socket is live, pushes carry every change and the
-// poll only backstops a push that was lost (emit timed out, socket died without
-// telling us) — so it runs far less often. Every refetch is a Vercel function
-// call billed as CPU time, and a desktop left open on a calendar polls all day
-// long: at one a minute, this poll was the bulk of a free-tier CPU budget.
-const SAFETY_NET_POLL_MS = 60_000
-const LIVE_SAFETY_NET_POLL_MS = 5 * 60_000
+// How long a visible page may go without any refetch. While the socket is live,
+// pushes carry every change and this only backstops a lost push; with no usable
+// socket it IS the update mechanism (the on-screen "每5分鐘" label promises this
+// figure — change both together). Every refetch is a Vercel function call billed
+// as CPU time, and a desktop left open on a calendar polls all day long: at once
+// a minute this poll was the bulk of a free-tier CPU budget. The owner agreed
+// (2026-11) that five minutes is fresh enough for a page with a broken socket.
+const SAFETY_NET_POLL_MS = 5 * 60_000
+// How often the page checks whether that much time has passed. Client-side only.
+const POLL_TICK_MS = 60_000
 
 // A burst of pushes — /admin auto-completing a day's finished bookings sends one
 // per booking — must cost one refetch per device, not one per push. Wait for the
@@ -25,9 +26,9 @@ const PUSH_MAX_WAIT_MS = 3_000
  *   'live'    — websocket joined; a change shows up in about a second.
  *   'polling' — no usable socket (Realtime not enabled for the table, missing
  *               NEXT_PUBLIC_SUPABASE_* at build time, a proxy in the way).
- *               Still correct, but only as current as the 60s poll.
+ *               Still correct, but only as current as the 5-minute poll.
  *
- * Pages surface this, because "live" and "a minute behind" look identical on
+ * Pages surface this, because "live" and "minutes behind" look identical on
  * screen and staff have no console to check on a phone.
  */
 export type BookingEventsStatus = 'idle' | 'live' | 'polling'
@@ -45,8 +46,8 @@ export type BookingEventsStatus = 'idle' | 'live' | 'polling'
  *   • when the tab becomes visible again, without waiting on reconnect backoff;
  *   • on a slow safety-net poll while visible, so a broken socket (Realtime not
  *     enabled for the table, missing env, corporate proxy) degrades to
- *     "at most a minute stale" instead of "stale until reload". While the
- *     socket is live the poll backs off to every 5 minutes (see above).
+ *     "at most 5 minutes stale" instead of "stale until reload". The clock
+ *     restarts on every refetch, so a live page rarely polls at all.
  *
  * Pushes are coalesced (PUSH_COALESCE_MS) but never dropped: a push means the
  * data changed, so a refetch always follows it, even if one just ran — that
@@ -81,7 +82,6 @@ export function useBookingEvents(
     // Channel teardown is async, so a late CLOSED/ERROR (or push) from the
     // channel we are replacing must not touch the state of the one that replaced it.
     let disposed = false
-    let live = false
 
     let pushTimer: number | undefined
     let burstStartedAt = 0
@@ -98,25 +98,20 @@ export function useBookingEvents(
     }
 
     const report = (next: BookingEventsStatus) => {
-      if (disposed) return
-      live = next === 'live'
-      setStatus(next)
+      if (!disposed) setStatus(next)
     }
 
     const onVisible = () => {
       if (document.visibilityState === 'visible') refetch()
     }
     document.addEventListener('visibilitychange', onVisible)
-    // Ticks every minute either way, so dropping from live to polling takes
-    // effect within a minute. Without a socket every tick refetches, as it
-    // always has. While live it only refetches once the page has gone
-    // LIVE_SAFETY_NET_POLL_MS without any refetch (a push, wake-up or rejoin
-    // resets that clock); the slack absorbs timer jitter, which would otherwise
-    // push that refetch out by one extra tick.
+    // Refetch once the page has gone SAFETY_NET_POLL_MS without any refetch (a
+    // push, wake-up or rejoin resets that clock). The slack absorbs timer
+    // jitter, which would otherwise push the refetch out by one extra tick.
     const poll = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return
-      if (!live || Date.now() - lastRefetchAt >= LIVE_SAFETY_NET_POLL_MS - 5_000) refetch()
-    }, SAFETY_NET_POLL_MS)
+      if (Date.now() - lastRefetchAt >= SAFETY_NET_POLL_MS - 5_000) refetch()
+    }, POLL_TICK_MS)
 
     const channel = supabase
       ?.channel(`booking-events-${branchId ?? 'all'}`)

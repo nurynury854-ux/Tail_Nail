@@ -436,13 +436,13 @@ export default function CalendarPage() {
             stylistNames={branchView ? stylistNames : undefined}
             leaves={branchView ? leaves : leaves.filter((l) => l.stylist_id === stylistId)}
           />
-          {/* "Live" and "a minute behind" look identical on screen, and nobody
+          {/* "Live" and "minutes behind" look identical on screen, and nobody
               is reading a console on a phone — so state which one this is. */}
           <p className="text-xs text-warmgray text-center">
             {liveStatus === 'live'
               ? '● 即時更新中'
               : liveStatus === 'polling'
-                ? '○ 自動更新（每分鐘）'
+                ? '○ 自動更新（每5分鐘）'
                 : '○ 連線中…'}
             {syncedAt ? `・上次更新 ${TW_CLOCK.format(syncedAt)}` : ''}
           </p>
