@@ -1,6 +1,43 @@
 export type ServiceDurations = { hand: number; foot: number }
 
-export type StylistRef = { id?: string | null; name?: string | null } | null | undefined
+import type { SupabaseClient } from '@supabase/supabase-js'
+
+/**
+ * `durationOverrides`: Kenny's per-stylist adjustments from /admin, keyed
+ * `${service_id}:${category}` → minutes (see loadDurationOverrides). They win
+ * over everything below.
+ */
+export type StylistRef =
+  | { id?: string | null; name?: string | null; durationOverrides?: Record<string, number> }
+  | null
+  | undefined
+
+export const overrideKey = (serviceId: string, category: 'hand' | 'foot') => `${serviceId}:${category}`
+
+/**
+ * stylist_id → her adjusted times. Fails soft (empty) if the table isn't there
+ * yet, so the site keeps booking on the default times before the migration
+ * (supabase/stylist_duration_overrides.sql) is run.
+ */
+export async function loadDurationOverrides(
+  db: SupabaseClient,
+  stylistIds: string[],
+): Promise<Record<string, Record<string, number>>> {
+  const map: Record<string, Record<string, number>> = {}
+  if (stylistIds.length === 0) return map
+  const { data, error } = await db
+    .from('stylist_duration_overrides')
+    .select('stylist_id, service_id, category, minutes')
+    .in('stylist_id', stylistIds)
+  if (error) {
+    console.warn(`stylist_duration_overrides unavailable, using default times: ${error.message}`)
+    return map
+  }
+  for (const row of data || []) {
+    ;(map[row.stylist_id] ||= {})[overrideKey(row.service_id, row.category)] = row.minutes
+  }
+  return map
+}
 
 export const UNIVERSAL_DURATIONS: Record<string, ServiceDurations> = {
   'svc-main-solid':        { hand: 60,  foot: 40  },
@@ -53,8 +90,15 @@ export function durationForStylist(
   category: 'hand' | 'foot',
   stylist?: StylistRef
 ): number | undefined {
+  const adjusted = stylist?.durationOverrides?.[overrideKey(serviceId, category)]
+  if (adjusted != null) return adjusted
   const durations = overridesForStylist(stylist)[serviceId] ?? UNIVERSAL_DURATIONS[serviceId]
   return durations?.[category]
+}
+
+/** The time this stylist gets with no /admin adjustment — what 恢復預設 returns to. */
+export function defaultDurationForStylist(serviceId: string, category: 'hand' | 'foot', stylist?: StylistRef) {
+  return durationForStylist(serviceId, category, stylist ? { id: stylist.id, name: stylist.name } : null)
 }
 
 // service_id → minutes for every service, as /api/service-durations returns it.
@@ -62,10 +106,9 @@ export function durationMapForStylist(
   category: 'hand' | 'foot',
   stylist?: StylistRef
 ): Record<string, number> {
-  const overrides = overridesForStylist(stylist)
   const result: Record<string, number> = {}
-  for (const [id, durations] of Object.entries(UNIVERSAL_DURATIONS)) {
-    result[id] = (overrides[id] ?? durations)[category]
+  for (const id of Object.keys(UNIVERSAL_DURATIONS)) {
+    result[id] = durationForStylist(id, category, stylist)!
   }
   return result
 }

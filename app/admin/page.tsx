@@ -27,6 +27,7 @@ import { Booking, BRANCHES, SERVICES, Branch, Service, Stylist, StylistGrade, St
 import { formatPrice, formatDuration, calculateEndTime } from '@/lib/bookingUtils'
 import { taipeiToday } from '@/lib/dateTW'
 import ReassignBookingModal, { preferenceHint } from '@/components/admin/ReassignBookingModal'
+import StylistDurationsModal from '@/components/admin/StylistDurationsModal'
 
 type FilterState = {
   branch_id: string
@@ -158,6 +159,7 @@ export default function AdminPage() {
   const [onlyNeedsReassign, setOnlyNeedsReassign] = useState(false)
   // A stylist can't be stopped/removed while customers are still booked with
   // her: this lists them so each can be moved to someone with the time.
+  const [durationsFor, setDurationsFor] = useState<Stylist | null>(null)
   const [removalBlock, setRemovalBlock] = useState<{ stylist: Stylist; bookings: Booking[] } | null>(null)
   const [addForm, setAddForm] = useState<ManualBooking>({
     branch_id: '',
@@ -1111,7 +1113,10 @@ export default function AdminPage() {
                         <p className="text-[11px] mt-0.5 text-red-500">未設定等級，客人無法預約她</p>
                       )}
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <button onClick={() => setDurationsFor(s)} className="text-xs px-2 py-1 rounded bg-blush text-charcoal">
+                        操作時間
+                      </button>
                       <button onClick={() => handleToggleStylist(s)} className="text-xs px-2 py-1 rounded bg-blush text-charcoal">
                         {s.is_active ? '停用' : '啟用'}
                       </button>
@@ -1721,6 +1726,15 @@ export default function AdminPage() {
           )}
         </div>
       </div>
+
+      {durationsFor && (
+        <StylistDurationsModal
+          stylistId={durationsFor.id}
+          stylistName={durationsFor.name}
+          onClose={() => setDurationsFor(null)}
+          onChanged={() => fetchBookings({ silent: true })}
+        />
+      )}
 
       {removalBlock && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">

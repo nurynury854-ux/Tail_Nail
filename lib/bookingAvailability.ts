@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Booking, SelectedServiceItem, Stylist } from './types'
 import { getMinRequiredGrade, stylistMeetsGrade } from './serviceGrades'
-import { durationForStylist, StylistRef } from './serviceDurations'
+import { durationForStylist, loadDurationOverrides, StylistRef } from './serviceDurations'
 import { minutesToTime, timeToMinutes } from './bookingUtils'
 import { buildStylistOverrideMap, effectiveBranchClose, resolveBranchWindow, resolveStylistWindow } from './scheduleUtils'
 
@@ -110,6 +110,8 @@ export async function evaluateStylistsForSlot(
     return { ok: false, status: 500, error: (weeklyError || overridesError)!.message }
   }
 
+  const durationOverrides = await loadDurationOverrides(db, stylistIds)
+
   const weeklyMap: Record<string, Array<{ day_of_week: number; start_time?: string | null; end_time?: string | null; is_working: boolean }>> = {}
   for (const row of weeklyRows || []) {
     if (!weeklyMap[row.stylist_id]) weeklyMap[row.stylist_id] = []
@@ -124,7 +126,11 @@ export async function evaluateStylistsForSlot(
   const startMin = timeToMinutes(startTime)
 
   const checks = stylists.map((stylist): StylistSlotCheck => {
-    const { total, items } = enrichServiceDurationsForStylist({ stylist, category, services })
+    const { total, items } = enrichServiceDurationsForStylist({
+      stylist: { ...stylist, durationOverrides: durationOverrides[stylist.id] },
+      category,
+      services,
+    })
     const endMin = startMin + total
     const meetsGrade = stylistMeetsGrade(stylist.grade, requiredGrade)
     const base = { stylist, meetsGrade, total, items, endTime: minutesToTime(endMin) }
