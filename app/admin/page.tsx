@@ -526,6 +526,26 @@ export default function AdminPage() {
     fetchMasterData()
   }
 
+  // The line under each branch name on the booking page (stored as `address`,
+  // which nothing else reads) — Kenny writes whatever he wants there.
+  const [editingBranchText, setEditingBranchText] = useState<{ id: string; text: string } | null>(null)
+  const handleSaveBranchText = async () => {
+    if (!editingBranchText) return
+    const res = await fetch(`/api/branches/${editingBranchText.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ address: editingBranchText.text }),
+    })
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: '儲存失敗' }))
+      toast.error(err.error || '儲存失敗')
+      return
+    }
+    toast.success('預約頁文字已更新')
+    setEditingBranchText(null)
+    fetchMasterData()
+  }
+
   const handleDeleteBranch = async (id: string) => {
     if (!confirm('確定刪除此分店？將同時移除相關排班與設計師。')) return
 
@@ -1049,13 +1069,41 @@ export default function AdminPage() {
             <div className="space-y-2 mb-4 max-h-56 overflow-auto pr-1">
               {branches.map((b) => (
                 <div key={b.id} className="border border-blush rounded-xl p-3 flex items-start justify-between gap-2">
-                  <div>
+                  <div className="flex-1 min-w-0">
                     <p className="font-semibold text-sm text-charcoal">{b.name}</p>
-                    <p className="text-xs text-warmgray">{b.address}</p>
+                    {editingBranchText?.id === b.id ? (
+                      <div className="mt-1 space-y-1">
+                        <textarea
+                          value={editingBranchText.text}
+                          onChange={(e) => setEditingBranchText({ id: b.id, text: e.target.value })}
+                          rows={2}
+                          maxLength={200}
+                          className="w-full rounded-lg border border-blush px-2 py-1 text-xs"
+                          placeholder="預約頁分店名稱下方顯示的文字"
+                        />
+                        <div className="flex gap-2">
+                          <button onClick={handleSaveBranchText} className="text-xs px-2 py-1 rounded bg-rose text-white">儲存</button>
+                          <button onClick={() => setEditingBranchText(null)} className="text-xs px-2 py-1 rounded bg-blush text-charcoal">取消</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-warmgray">{b.address || '（預約頁不顯示文字）'}</p>
+                    )}
                   </div>
-                  <button onClick={() => handleDeleteBranch(b.id)} className="text-red-500 hover:text-red-700">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex gap-2 shrink-0">
+                    {editingBranchText?.id !== b.id && (
+                      <button
+                        onClick={() => setEditingBranchText({ id: b.id, text: b.address || '' })}
+                        title="編輯預約頁顯示文字"
+                        className="text-xs px-2 py-1 rounded bg-blush text-charcoal"
+                      >
+                        編輯文字
+                      </button>
+                    )}
+                    <button onClick={() => handleDeleteBranch(b.id)} className="text-red-500 hover:text-red-700">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

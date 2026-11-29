@@ -491,7 +491,7 @@ function BookingContent() {
                     className="w-full text-left border border-[#DDD5C8] bg-[#FAF7F2] rounded-2xl p-5 hover:border-rose transition-all duration-200 shadow-md hover:shadow-xl hover:-translate-y-1"
                   >
                     <p className="font-semibold text-charcoal">{branch.name}</p>
-                    <p className="text-sm text-warmgray mt-1">{branch.address}</p>
+                    {branch.address && <p className="text-sm text-warmgray mt-1 whitespace-pre-line">{branch.address}</p>}
                   </button>
                 ))}
               </div>

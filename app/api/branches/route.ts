@@ -7,6 +7,11 @@ import { isAdminRequest } from '@/lib/adminAuth'
 // closed to it by RLS and every server read/write goes through this instead.
 const db = createAdminClient()
 
+// Without this, a handler that never reads the request is rendered once at
+// build time, and branch edits from /admin wouldn't reach the booking page
+// until the next deploy.
+export const dynamic = 'force-dynamic'
+
 export async function GET() {
   if (!hasSupabaseConfig || !db) {
     return NextResponse.json(BRANCHES)
