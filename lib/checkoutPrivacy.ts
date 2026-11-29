@@ -49,9 +49,9 @@ function addMonthsToDateString(dateStr: string, months: number): string {
  * Decide whether a given role may currently see the customer's name / phone.
  *  - owner:   always (permanent).
  *  - manager: name + phone until 1 full month after the appointment DATE.
- *  - stylist: phone NEVER; name until the service day's shift ends (04:00 the
- *             next calendar day), so the name is available for the whole
- *             shift for keying in orders, then destroyed when it closes.
+ *  - stylist: name + phone through the appointment's calendar day, gone at
+ *             midnight (00:00 Taipei the next day). Kenny's rule: a technician
+ *             needs to reach that day's customers, and nothing after the day.
  *
  * Manager and stylist are deliberately independent branches, each computing
  * its own cutoff from the appointment date — never share a timer or a
@@ -76,9 +76,10 @@ export function customerVisibility(
     return { name: ok, phone: ok }
   }
 
-  // Stylist: phone never; name until the end of the service day's shift.
-  const cutoff = dateStr ? new Date(businessDayEndAt(dateStr)).getTime() : null
-  return { name: cutoff === null ? true : now.getTime() <= cutoff, phone: false }
+  // Stylist: name + phone until the end of the appointment's calendar day.
+  const cutoff = dateStr ? new Date(`${dateStr}T23:59:59${TW_OFFSET}`).getTime() : null
+  const ok = cutoff === null ? true : now.getTime() <= cutoff
+  return { name: ok, phone: ok }
 }
 
 /** Service-end fallback for a checkout order (older rows may lack the snapshot). */

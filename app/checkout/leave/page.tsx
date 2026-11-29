@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Lock, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Lock, Trash2 } from 'lucide-react'
 import type { Branch, Stylist } from '@/lib/types'
 import type { StylistLeave } from '@/lib/checkoutTypes'
 import { useCheckoutSession } from '@/components/checkout/session'
@@ -21,7 +21,8 @@ export default function LeavePage() {
   const [saving, setSaving] = useState(false)
 
   const [stylistId, setStylistId] = useState('')
-  const [date, setDate] = useState(taipeiToday())
+  // Several days can be picked at once; each becomes its own leave entry.
+  const [dates, setDates] = useState<string[]>([])
   const [reason, setReason] = useState('')
 
   // Kenny picks a store; a manager never sees a branch control at all — theirs
@@ -83,29 +84,49 @@ export default function LeavePage() {
       toast.error('請選擇美甲師')
       return
     }
+    if (dates.length === 0) {
+      toast.error('請至少選一天')
+      return
+    }
     setSaving(true)
+    const failed: string[] = []
+    const failedDates: string[] = []
+    const booked: string[] = []
+    let name = ''
     try {
-      const res = await fetch('/api/checkout/leave', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ branch_id: branchId, stylist_id: stylistId, date, reason }),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        toast.error(data.error || '排休失敗')
-        return
+      // One request per day, so each day gets the same checks, log entry and
+      // "already booked" count as a single-day leave.
+      for (const date of dates) {
+        try {
+          const res = await fetch('/api/checkout/leave', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ branch_id: branchId, stylist_id: stylistId, date, reason }),
+          })
+          const data = await res.json().catch(() => ({}))
+          if (!res.ok) {
+            failed.push(`${date.slice(5)}：${data.error || '排休失敗'}`)
+            failedDates.push(date)
+            continue
+          }
+          name = data.stylist_name
+          if (data.booking_count > 0) booked.push(`${date.slice(5)}（${data.booking_count} 筆）`)
+        } catch {
+          failed.push(`${date.slice(5)}：連線失敗`)
+          failedDates.push(date)
+        }
       }
+      const okCount = dates.length - failed.length
+      if (okCount > 0) toast.success(`已為 ${name} 排休 ${okCount} 天`)
       // Leave never cancels an appointment — the manager has to call those
       // customers, so say it loudly rather than burying it in the list.
-      if (data.booking_count > 0) {
-        toast(`已排休，但 ${data.stylist_name} 當日仍有 ${data.booking_count} 筆已確認預約，請聯絡客人改期`, {
-          icon: '⚠️',
-          duration: 8000,
-        })
-      } else {
-        toast.success(`已為 ${data.stylist_name} 排休 ${date}`)
+      if (booked.length > 0) {
+        toast(`以下日期仍有已確認預約，請聯絡客人改期：${booked.join('、')}`, { icon: '⚠️', duration: 10000 })
       }
-      setReason('')
+      if (failed.length > 0) toast.error(failed.join('\n'), { duration: 10000 })
+      // Keep only the days that didn't go through, so they can be retried.
+      setDates(failedDates)
+      if (failed.length === 0) setReason('')
       load()
     } finally {
       setSaving(false)
@@ -172,7 +193,6 @@ export default function LeavePage() {
               </option>
             ))}
           </select>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
           <input
             type="text"
             value={reason}
@@ -183,13 +203,14 @@ export default function LeavePage() {
           />
           <button
             onClick={add}
-            disabled={!stylistId || saving}
+            disabled={!stylistId || dates.length === 0 || saving}
             className="bg-rose text-white px-4 py-2 rounded-lg text-sm hover:opacity-90 disabled:opacity-50"
           >
-            {saving ? '儲存中…' : '排休'}
+            {saving ? '儲存中…' : dates.length > 1 ? `排休 ${dates.length} 天` : '排休'}
           </button>
         </div>
-        <p className="text-xs text-warmgray">整天休假。若當天已有預約，系統不會自動取消，需另行聯絡客人。</p>
+        <MultiDatePicker selected={dates} onChange={setDates} />
+        <p className="text-xs text-warmgray">點選日期可一次選多天，再點一次取消。整天休假。若當天已有預約，系統不會自動取消，需另行聯絡客人。</p>
       </div>
 
       <div className="rounded-2xl border border-blush bg-white p-5">
@@ -246,6 +267,73 @@ export default function LeavePage() {
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+/** A month grid where each tap toggles a day; past days can't be picked. */
+function MultiDatePicker({ selected, onChange }: { selected: string[]; onChange: (dates: string[]) => void }) {
+  const today = taipeiToday()
+  const [month, setMonth] = useState(today.slice(0, 7))
+
+  const cells = useMemo(() => {
+    const [y, m] = month.split('-').map(Number)
+    const daysInMonth = new Date(y, m, 0).getDate()
+    const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7 // Monday-first
+    const list: Array<string | null> = Array(lead).fill(null)
+    for (let d = 1; d <= daysInMonth; d++) list.push(`${month}-${String(d).padStart(2, '0')}`)
+    return list
+  }, [month])
+
+  const shift = (delta: number) => {
+    const [y, m] = month.split('-').map(Number)
+    const d = new Date(y, m - 1 + delta, 1)
+    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)
+  }
+  const toggle = (date: string) =>
+    onChange(selected.includes(date) ? selected.filter((d) => d !== date) : [...selected, date].sort())
+
+  return (
+    <div className="max-w-sm space-y-2">
+      <div className="flex items-center justify-between">
+        <button onClick={() => shift(-1)} disabled={month <= today.slice(0, 7)} className="p-1.5 rounded-lg hover:bg-blush disabled:opacity-30" aria-label="上個月">
+          <ChevronLeft size={16} />
+        </button>
+        <span className="text-sm text-charcoal">{month.replace('-', ' 年 ')} 月</span>
+        <button onClick={() => shift(1)} className="p-1.5 rounded-lg hover:bg-blush" aria-label="下個月">
+          <ChevronRight size={16} />
+        </button>
+      </div>
+      <div className="grid grid-cols-7 gap-1 text-center text-xs">
+        {['一', '二', '三', '四', '五', '六', '日'].map((d) => (
+          <span key={d} className="text-warmgray py-1">{d}</span>
+        ))}
+        {cells.map((date, i) =>
+          date ? (
+            <button
+              key={date}
+              onClick={() => toggle(date)}
+              disabled={date < today}
+              className={`rounded-lg py-2 ${
+                selected.includes(date) ? 'bg-rose text-white' : 'bg-white border border-blush text-charcoal hover:bg-blush'
+              } disabled:opacity-30 disabled:hover:bg-white`}
+            >
+              {Number(date.slice(8))}
+            </button>
+          ) : (
+            <span key={`pad-${i}`} />
+          ),
+        )}
+      </div>
+      {selected.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1 text-xs">
+          <span className="text-warmgray">已選 {selected.length} 天：</span>
+          {selected.map((d) => (
+            <span key={d} className="rounded-full bg-rose/10 text-rose-dark px-2 py-0.5">{d.slice(5)}</span>
+          ))}
+          <button onClick={() => onChange([])} className="text-warmgray hover:underline ml-1">清除</button>
+        </div>
+      )}
     </div>
   )
 }

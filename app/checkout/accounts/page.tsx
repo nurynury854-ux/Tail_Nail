@@ -111,7 +111,7 @@ export default function AccountsPage() {
             {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
           <select className={inputCls} value={form.stylist_id} onChange={(e) => setForm({ ...form, stylist_id: e.target.value })}>
-            <option value="">— 連結美甲師（選填）—</option>
+            <option value="">{form.role === 'stylist' ? '— 連結美甲師（必填）—' : '— 連結美甲師（選填）—'}</option>
             {stylists.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
           <input className={`${inputCls} sm:col-span-2`} placeholder="副標題 / 備註（例如：店長）" value={form.subtitle} onChange={(e) => setForm({ ...form, subtitle: e.target.value })} />

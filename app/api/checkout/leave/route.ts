@@ -83,16 +83,48 @@ async function bookingCounts(
 }
 
 // GET /api/checkout/leave?branch_id=&from=&to=
-// Owner may name any branch; a manager always gets their own.
+// Owner may name any branch; a manager always gets their own; a technician
+// gets only her own days off, read-only, for her calendar.
 export async function GET(request: NextRequest) {
   const session = await getCheckoutSession(request)
   if (!session) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
-  if (session.role === 'stylist') return NextResponse.json({ error: 'forbidden' }, { status: 403 })
 
   const admin = createAdminClient()
   if (!admin) return NextResponse.json({ error: 'Supabase 未設定' }, { status: 500 })
 
   const url = new URL(request.url)
+
+  if (session.role === 'stylist') {
+    if (!session.stylistId) return NextResponse.json({ branch_id: session.branchId, leaves: [] })
+    const from = isDateString(url.searchParams.get('from')) ? url.searchParams.get('from')! : taipeiToday()
+    const to = isDateString(url.searchParams.get('to')) ? url.searchParams.get('to')! : addDays(from, 59)
+    const [{ data: me }, { data: rows, error }] = await Promise.all([
+      admin.from('stylists').select('name, branch_id').eq('id', session.stylistId).maybeSingle(),
+      admin
+        .from('stylist_day_overrides')
+        .select('id, stylist_id, date, reason, created_by_role, created_by_name')
+        .eq('stylist_id', session.stylistId)
+        .eq('is_off', true)
+        .gte('date', from)
+        .lte('date', to)
+        .order('date', { ascending: true }),
+    ])
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    const leaves: StylistLeave[] = (rows || []).map((row) => ({
+      id: String(row.id),
+      stylist_id: row.stylist_id,
+      stylist_name: me?.name || session.displayName,
+      branch_id: me?.branch_id ?? session.branchId ?? '',
+      date: row.date,
+      reason: row.reason ?? null,
+      created_by_role: (row.created_by_role as StylistLeave['created_by_role']) ?? null,
+      created_by_name: row.created_by_name ?? null,
+      locked: true,
+      booking_count: 0,
+    }))
+    return NextResponse.json({ branch_id: me?.branch_id ?? session.branchId, leaves })
+  }
+
   const branchId = resolveBranchId(session, url.searchParams.get('branch_id'))
   if (!branchId) return NextResponse.json({ error: '缺少分店' }, { status: 400 })
   if (!canViewBranch(session, branchId)) return NextResponse.json({ error: 'forbidden' }, { status: 403 })

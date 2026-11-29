@@ -53,6 +53,13 @@ export async function POST(request: NextRequest) {
   if ((role === 'manager' || role === 'stylist') && !branchId) {
     return NextResponse.json({ error: '美甲師與店長必須指定分店' }, { status: 400 })
   }
+  // A technician login with no linked stylist sees an empty calendar and no
+  // customers at all — the calendar is scoped by that link alone.
+  if (role === 'stylist') {
+    if (!stylistId) return NextResponse.json({ error: '美甲師帳號必須連結美甲師，否則看不到自己的行事曆' }, { status: 400 })
+    const { data: linked } = await admin.from('stylists').select('id').eq('id', stylistId).eq('branch_id', branchId!).maybeSingle()
+    if (!linked) return NextResponse.json({ error: '連結的美甲師不在所選分店' }, { status: 400 })
+  }
 
   const { hash, salt } = await hashPassword(password)
 

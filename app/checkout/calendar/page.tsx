@@ -190,19 +190,18 @@ export default function CalendarPage() {
   }, [month, role, activeBranchId, branchView, stylistId])
 
   // Full-day leave for the visible grid, so a thin day reads as "she's off"
-  // rather than "nobody booked". Owner/manager only: the leave API does not
-  // serve technicians. Padded a week each side to cover the grid's spill days.
+  // rather than "nobody booked" — and so every technician sees her own days
+  // off. Padded a week each side to cover the grid's spill days.
   const loadLeaves = useCallback(async () => {
-    if (role !== 'owner' && role !== 'manager') {
+    // A technician gets only her own days off (the API scopes it from her
+    // session); owner/manager get the branch they are looking at.
+    if (role !== 'stylist' && !activeBranchId) {
       setLeaves([])
       return
     }
-    if (!activeBranchId) {
-      setLeaves([])
-      return
-    }
+    if (!role) return
     const params = new URLSearchParams({
-      branch_id: activeBranchId,
+      ...(role === 'stylist' ? {} : { branch_id: activeBranchId }),
       from: format(addDays(startOfMonth(month), -7), 'yyyy-MM-dd'),
       to: format(addDays(endOfMonth(month), 7), 'yyyy-MM-dd'),
     })
@@ -434,7 +433,9 @@ export default function CalendarPage() {
             branchName={role === 'owner' ? branchName : undefined}
             stylistName={branchView ? '整店' : stylistName}
             stylistNames={branchView ? stylistNames : undefined}
-            leaves={branchView ? leaves : leaves.filter((l) => l.stylist_id === stylistId)}
+            leaves={
+              branchView || role === 'stylist' ? leaves : leaves.filter((l) => l.stylist_id === stylistId)
+            }
           />
           {/* "Live" and "minutes behind" look identical on screen, and nobody
               is reading a console on a phone — so state which one this is. */}
