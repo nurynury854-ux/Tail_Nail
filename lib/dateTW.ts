@@ -18,6 +18,19 @@ export function taipeiToday(now: Date = new Date()): string {
   return `${part('year')}-${part('month')}-${part('day')}`
 }
 
+/**
+ * The furthest date a customer may book: the last day of NEXT month (Taiwan).
+ * In November, November and December are open and January is not; in
+ * December, December and January are open and February is not.
+ */
+export function lastBookableDate(now: Date = new Date()): string {
+  const [y, m] = taipeiToday(now).split('-').map(Number)
+  // Day 0 of the month after next = last day of next month. Pure calendar
+  // arithmetic on the Taipei y/m, so the device timezone can't shift it.
+  const last = new Date(Date.UTC(y, m + 1, 0))
+  return last.toISOString().slice(0, 10)
+}
+
 /** The current Taiwan calendar month as YYYY-MM. */
 export function taipeiMonth(now: Date = new Date()): string {
   return taipeiToday(now).slice(0, 7)

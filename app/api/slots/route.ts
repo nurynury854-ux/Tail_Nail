@@ -4,6 +4,7 @@ import { BRANCHES, SERVICES, Booking, Stylist, StylistGrade, TimeSlot } from '@/
 import { defaultWorkingHoursByDay, timeToMinutes, minutesToTime } from '@/lib/bookingUtils'
 import { buildStylistOverrideMap, effectiveBranchClose, getAvailableStylistsForSlot, resolveBranchWindow, resolveStylistWindow } from '@/lib/scheduleUtils'
 import { stylistMeetsGrade } from '@/lib/serviceGrades'
+import { lastBookableDate } from '@/lib/dateTW'
 
 // Service-role client: the anon key ships in the browser bundle, so tables are
 // closed to it by RLS and every server read/write goes through this instead.
@@ -49,6 +50,11 @@ export async function GET(request: NextRequest) {
   const nowTW = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Taipei' }))
   const todayTW = `${nowTW.getFullYear()}-${String(nowTW.getMonth() + 1).padStart(2, '0')}-${String(nowTW.getDate()).padStart(2, '0')}`
   const nowMinutes = date === todayTW ? nowTW.getHours() * 60 + nowTW.getMinutes() : -1
+
+  // Same window POST /api/bookings enforces: through the end of next month.
+  if (date > lastBookableDate()) {
+    return jsonNoStore({ error: '目前只開放預約本月與下個月' }, { status: 400 })
+  }
 
   if (!hasSupabaseConfig || !db) {
     // Fallback path requires branch from the static list for staff_count

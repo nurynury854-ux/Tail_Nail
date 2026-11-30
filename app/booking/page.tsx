@@ -3,7 +3,8 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { DayPicker } from 'react-day-picker'
-import { addDays, format, startOfToday } from 'date-fns'
+import { format, startOfToday } from 'date-fns'
+import { lastBookableDate } from '@/lib/dateTW'
 import toast from 'react-hot-toast'
 import { ChevronLeft, Check, Loader2 } from 'lucide-react'
 import { BRANCHES, SERVICES, Branch, SelectedServiceItem, Service, Stylist, TimeSlot } from '@/lib/types'
@@ -43,6 +44,13 @@ function BookingContent() {
   const searchParams = useSearchParams()
   const [step, setStep] = useState<Step>(1)
   const [branches, setBranches] = useState<Branch[]>(BRANCHES)
+  // Bookable through the end of next month (Taiwan date) — the same limit the
+  // slots and bookings APIs enforce. Built from y/m/d so it lands on that
+  // calendar day in the device's own timezone, which is what DayPicker uses.
+  const lastBookableDay = useMemo(() => {
+    const [y, m, d] = lastBookableDate().split('-').map(Number)
+    return new Date(y, m - 1, d)
+  }, [])
   const [services, setServices] = useState<Service[]>(SERVICES)
   const [stylists, setStylists] = useState<Stylist[]>([])
   const [timeSlots, setTimeSlots] = useState<TimeSlot[]>([])
@@ -688,11 +696,12 @@ function BookingContent() {
                   onSelect={(date) => setState((prev) => ({ ...prev, date: date || null, timeSlot: null }))}
                   disabled={[
                     { before: startOfToday() },
+                    { after: lastBookableDay },
                     ...(weeklyOffDays.length > 0 ? [{ dayOfWeek: weeklyOffDays }] : []),
                     ...fullOffDates,
                   ]}
                   fromDate={startOfToday()}
-                  toDate={addDays(startOfToday(), 60)}
+                  toDate={lastBookableDay}
                 />
               </div>
 

@@ -21,6 +21,7 @@ import { chooseWeightedStylist } from '@/lib/scheduleUtils'
 import { evaluateStylistsForSlot } from '@/lib/bookingAvailability'
 import { checkRateLimit, getClientIp } from '@/lib/rateLimit'
 import { isAdminRequest } from '@/lib/adminAuth'
+import { lastBookableDate } from '@/lib/dateTW'
 
 // Service-role client: the anon key ships in the browser bundle, so tables are
 // closed to it by RLS and every server read/write goes through this instead.
@@ -205,6 +206,11 @@ export async function POST(request: NextRequest) {
     const todayStr = `${todayTW.getFullYear()}-${String(todayTW.getMonth() + 1).padStart(2, '0')}-${String(todayTW.getDate()).padStart(2, '0')}`
     if (date < todayStr) {
       return NextResponse.json({ error: '無法預約過去的日期' }, { status: 400 })
+    }
+    // Customers may book through the end of next month only. The owner adding
+    // a booking from /admin is not held to it.
+    if (date > lastBookableDate() && !(await isAdminRequest(request))) {
+      return NextResponse.json({ error: '目前只開放預約本月與下個月' }, { status: 400 })
     }
     if (date === todayStr) {
       const nowMinutes = todayTW.getHours() * 60 + todayTW.getMinutes()
