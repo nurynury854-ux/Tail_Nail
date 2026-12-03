@@ -5,6 +5,7 @@ import { monthRange } from '@/lib/monthRange'
 import { taipeiBusinessMonth } from '@/lib/dateTW'
 
 export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
 
 // GET /api/checkout/reports?month=YYYY-MM  (or ?date=YYYY-MM-DD)
 // Aggregates grouped by SNAPSHOT fields, so revenue stays with the original store.
@@ -40,9 +41,18 @@ export async function GET(request: NextRequest) {
     query = query.gte('business_date', start).lt('business_date', endExclusive)
   }
 
-  const { data, error } = await query
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  const orders = data || []
+  // A month can exceed PostgREST's 1000-row cap, which silently drops the
+  // tail and made this report disagree with the overview. Page through all.
+  query = query.order('id', { ascending: true })
+  const PAGE_SIZE = 1000
+  const orders: any[] = []
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await query.range(from, from + PAGE_SIZE - 1)
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    const batch = data || []
+    orders.push(...batch)
+    if (batch.length < PAGE_SIZE) break
+  }
 
   const byStylist = new Map<string, { stylist_id: string | null; stylist_name: string; branch_id: string; branch_name: string; orderCount: number; revenue: number; income: number; bonus: number }>()
   const byBranch = new Map<string, { branch_id: string; branch_name: string; orderCount: number; revenue: number; income: number; bonus: number }>()
