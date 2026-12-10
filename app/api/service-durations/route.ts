@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { hasSupabaseConfig, createAdminClient } from '@/lib/supabase'
-import { durationMapForStylist, loadDurationOverrides } from '@/lib/serviceDurations'
+import { UNIVERSAL_DURATIONS, durationForStylist, durationMapForStylist, loadDurationOverrides } from '@/lib/serviceDurations'
 
 // Service-role client: the anon key ships in the browser bundle, so tables are
 // closed to it by RLS and every server read/write goes through this instead.
@@ -35,6 +35,29 @@ export async function GET(request: NextRequest) {
     stylistName = data?.name ?? null
     // Kenny's /admin adjustments — must match what POST /api/bookings will use.
     durationOverrides = (await loadDurationOverrides(db, [stylistId]))[stylistId]
+  }
+
+  // 不指定: the stylist is only picked when the booking is written, so show the
+  // shortest time any active stylist in the branch has for each service. Slots
+  // are still checked against each stylist's own time (see /api/slots), and
+  // POST /api/bookings stores the assigned stylist's real time.
+  const branchId = searchParams.get('branch_id')
+  if (!stylistId && branchId && hasSupabaseConfig && db) {
+    const { data: rows, error } = await db
+      .from('stylists')
+      .select('id, name')
+      .eq('branch_id', branchId)
+      .eq('is_active', true)
+    if (!error && rows && rows.length > 0) {
+      const overrides = await loadDurationOverrides(db, rows.map((r) => r.id))
+      const result: Record<string, number> = {}
+      for (const serviceId of Object.keys(UNIVERSAL_DURATIONS)) {
+        result[serviceId] = Math.min(
+          ...rows.map((r) => durationForStylist(serviceId, category, { id: r.id, name: r.name, durationOverrides: overrides[r.id] })!),
+        )
+      }
+      return NextResponse.json(result)
+    }
   }
 
   return NextResponse.json(

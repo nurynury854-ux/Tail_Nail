@@ -5,6 +5,7 @@ import { defaultWorkingHoursByDay, timeToMinutes, minutesToTime } from '@/lib/bo
 import { buildStylistOverrideMap, effectiveBranchClose, getAvailableStylistsForSlot, resolveBranchWindow, resolveStylistWindow } from '@/lib/scheduleUtils'
 import { stylistMeetsGrade } from '@/lib/serviceGrades'
 import { lastBookableDate } from '@/lib/dateTW'
+import { durationForStylist, loadDurationOverrides } from '@/lib/serviceDurations'
 
 // Service-role client: the anon key ships in the browser bundle, so tables are
 // closed to it by RLS and every server read/write goes through this instead.
@@ -30,6 +31,8 @@ export async function GET(request: NextRequest) {
   const totalDurationParam = searchParams.get('total_duration')
   const category = searchParams.get('category') as 'hand' | 'foot' | null
   const requiredGrade = searchParams.get('required_grade') as StylistGrade | null
+  // 不指定: each stylist is checked against HER OWN time for these services.
+  const serviceIds = (searchParams.get('service_ids') || '').split(',').filter(Boolean)
 
   if (!branchId || !date) {
     return jsonNoStore({ error: 'Missing required params: branch_id, date' }, { status: 400 })
@@ -180,6 +183,18 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    const durationOverrides = serviceIds.length && category ? await loadDurationOverrides(db, stylistIds) : {}
+    const durationFor = (st: Stylist) =>
+      serviceIds.length && category
+        ? serviceIds.reduce(
+            (sum, id) => sum + (durationForStylist(id, category, { id: st.id, name: st.name, durationOverrides: durationOverrides[st.id] }) ?? 0),
+            0,
+          ) || totalDuration
+        : totalDuration
+    const durByStylist: Record<string, number> = {}
+    for (const st of activeStylists) durByStylist[st.id] = durationFor(st)
+    const minDuration = Math.min(...Object.values(durByStylist))
+
     const slots: TimeSlot[] = []
     for (let start = branchWindow.open; start < branchWindow.close; start += 60) {
       if (start > LATEST_START) continue
@@ -190,7 +205,7 @@ export async function GET(request: NextRequest) {
         continue
       }
 
-      const end = start + totalDuration
+      const end = start + minDuration
 
       if (end > branchWindow.close) {
         // Service extends past closing — grey out (applies to 7pm with a very long service)
@@ -218,13 +233,15 @@ export async function GET(request: NextRequest) {
         }
       }
 
-      const availableStylistIds = getAvailableStylistsForSlot({
-        stylists: activeStylists,
-        stylistWindows,
-        bookingsByStylist,
-        start,
-        end,
-      })
+      const availableStylistIds = activeStylists.flatMap((st) =>
+        getAvailableStylistsForSlot({
+          stylists: [st],
+          stylistWindows,
+          bookingsByStylist,
+          start,
+          end: start + durByStylist[st.id],
+        }),
+      )
 
       slots.push({
         time: minutesToTime(start),

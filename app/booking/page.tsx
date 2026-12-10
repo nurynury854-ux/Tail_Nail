@@ -310,6 +310,7 @@ function BookingContent() {
           ...state.addonServiceIds,
         ]
         params.set('required_grade', getMinRequiredGrade(selectedIds, state.category))
+        params.set('service_ids', selectedIds.join(','))
       }
 
       const res = await fetch(`/api/slots?${params.toString()}`, { cache: 'no-store' })
@@ -388,6 +389,7 @@ function BookingContent() {
         recheckParams.set('stylist_id', state.stylist.id)
       } else {
         recheckParams.set('required_grade', getMinRequiredGrade(selectedServices.map((s) => s.service_id), state.category))
+        recheckParams.set('service_ids', selectedServices.map((s) => s.service_id).join(','))
       }
       const recheck = await fetch(`/api/slots?${recheckParams.toString()}`, { cache: 'no-store' })
 
