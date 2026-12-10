@@ -479,6 +479,12 @@ export default function CalendarPage() {
               <Row label="時間" value={`${selected.date} ${selected.start_time}`} />
               <Row label="預估時長" value={selected.total_duration ? `${selected.total_duration} 分鐘` : '—'} />
               <Row label="狀態" value={STATUS_LABELS[selected.status] || selected.status} />
+              {selected.note && (
+                <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2">
+                  <p className="text-xs text-amber-800 font-semibold mb-0.5">客人備註</p>
+                  <p className="text-charcoal whitespace-pre-line break-words">{selected.note}</p>
+                </div>
+              )}
             </div>
             {selected.status === 'cancelled' ? (
               <p className="mt-4 w-full text-center text-warmgray text-sm py-2.5 bg-warmgray/10 rounded-lg">

@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
 
   let query = admin
     .from('bookings')
-    .select('id, branch_id, stylist_id, customer_name, phone, selected_services, category, date, start_time, end_time, total_duration, status')
+    .select('id, branch_id, stylist_id, customer_name, phone, selected_services, category, date, start_time, end_time, total_duration, status, note')
 
   if (session.role === 'stylist') {
     // An unlinked stylist account has no stylist_id — querying eq(null) silently

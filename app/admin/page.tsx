@@ -1698,7 +1698,12 @@ export default function AdminPage() {
                             )}
                           </div>
                         </td>
-                        <td className="px-6 py-4 text-sm text-charcoal">{branch?.name || booking.branch_id}</td>
+                        <td className="px-6 py-4 text-sm text-charcoal">
+                          {branch?.name || booking.branch_id}
+                          {booking.note && (
+                            <p className="mt-1 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1 whitespace-pre-line break-words">備註：{booking.note}</p>
+                          )}
+                        </td>
                         <td className="px-6 py-4">
                           <p className="text-sm text-charcoal">{service?.name || booking.service_id}</p>
                           {service && (

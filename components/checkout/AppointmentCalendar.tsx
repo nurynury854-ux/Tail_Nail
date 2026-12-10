@@ -25,6 +25,7 @@ export interface CalBooking {
   start_time: string
   end_time: string
   total_duration?: number | null
+  note?: string | null
   status: string
 }
 

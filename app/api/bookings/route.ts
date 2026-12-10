@@ -519,6 +519,7 @@ export async function POST(request: NextRequest) {
       endTime: finalEndTime,
       phone: bookingPayload.phone || undefined,
       stylistName: preferredStylistId ? assignedStylistName : undefined,
+      note: bookingPayload.note,
     })
 
     const lineConfig = getBranchLineConfig(branch_id)

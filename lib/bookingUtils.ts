@@ -122,6 +122,7 @@ export function generateConfirmationMessage(booking: {
   endTime: string
   phone?: string
   stylistName?: string
+  note?: string | null
 }): string {
   const stylistLine = booking.stylistName ? booking.stylistName : '不指定'
   const categoryLine = booking.category === 'hand' ? '手部' : booking.category === 'foot' ? '足部' : null
@@ -135,7 +136,9 @@ export function generateConfirmationMessage(booking: {
     `👩‍🎨 美甲師：${stylistLine}\n` +
     `📅 日期：${formatDisplayDate(booking.date)}\n` +
     `⏰ 時間：${booking.startTime} – ${booking.endTime}\n` +
-    `📞 聯絡電話：${booking.phone || '未填寫'}\n\n` +
+    `📞 聯絡電話：${booking.phone || '未填寫'}\n` +
+    (booking.note?.trim() ? `📝 備註：${booking.note.trim()}\n` : '') +
+    `\n` +
     `如需更改或取消，請直接聯繫我們 🙏\n` +
     `小尾巴美甲 Ttail Nail`
   )
