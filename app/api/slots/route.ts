@@ -243,8 +243,11 @@ export async function GET(request: NextRequest) {
         }),
       )
 
+      const freeDurations = availableStylistIds.map((id) => durByStylist[id])
       slots.push({
         time: minutesToTime(start),
+        minDuration: freeDurations.length ? Math.min(...freeDurations) : undefined,
+        maxDuration: freeDurations.length ? Math.max(...freeDurations) : undefined,
         available: availableStylistIds.length > 0,
         bookingsCount: (existingBookings || []).filter((booking) => {
           const bStart = timeToMinutes(booking.start_time)

@@ -138,6 +138,9 @@ export interface TimeSlot {
   bookingsCount: number
   availableStylists?: number
   stylistIds?: string[]
+  /** 不指定: shortest/longest time among the stylists actually free in this slot. */
+  minDuration?: number
+  maxDuration?: number
 }
 
 export interface BookingFormData {

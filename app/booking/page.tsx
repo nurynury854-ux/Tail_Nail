@@ -37,6 +37,8 @@ type BookingState = {
   lineId: string
   note: string
   assignedStylistName?: string
+  finalEndTime?: string
+  finalDuration?: number
   bookingId?: string
 }
 
@@ -220,6 +222,20 @@ function BookingContent() {
     () => selectedServices.reduce((sum, item) => sum + item.duration_minutes, 0),
     [selectedServices]
   )
+
+  // 不指定: the time depends on who ends up assigned, so for the chosen slot show
+  // the range over the stylists actually free then (leave days etc. excluded).
+  const slotRange = useMemo(() => {
+    if (!state.noPreference || !state.timeSlot) return null
+    const slot = timeSlots.find((s) => s.time === state.timeSlot)
+    if (!slot || slot.minDuration == null || slot.maxDuration == null) return null
+    return { min: slot.minDuration, max: slot.maxDuration }
+  }, [state.noPreference, state.timeSlot, timeSlots])
+  const durationText = slotRange && slotRange.min !== slotRange.max ? `${slotRange.min}–${slotRange.max}` : String(slotRange?.min ?? totalDuration)
+  const endTimeText = (start: string) =>
+    slotRange && slotRange.min !== slotRange.max
+      ? `${calculateEndTime(start, slotRange.min)}–${calculateEndTime(start, slotRange.max)}`
+      : calculateEndTime(start, slotRange?.min ?? totalDuration)
 
   const selectedServicesLabel = useMemo(() => {
     if (selectedServices.length === 0) return '尚未選擇服務'
@@ -438,6 +454,8 @@ function BookingContent() {
       setState((prev) => ({
         ...prev,
         assignedStylistName: result.assigned_stylist_name || prev.stylist?.name || '不指定',
+        finalEndTime: typeof result.end_time === 'string' ? result.end_time.slice(0, 5) : undefined,
+        finalDuration: typeof result.total_duration === 'number' ? result.total_duration : undefined,
         bookingId: result.id,
       }))
       setStep(6)
@@ -608,7 +626,7 @@ function BookingContent() {
                 <p className="text-charcoal">已選服務：{selectedServicesLabel}</p>
                 <p className="text-charcoal mt-1">卸甲：{state.removal === null ? '尚未選擇' : state.removal === 'yes' ? '卸甲' : '不卸甲'}</p>
                 <p className="text-warmgray mt-1">
-                  預估總時間：{Object.keys(stylistDurations).length > 0 ? `${totalDuration} 分鐘` : '依美甲師而定'}
+                  預估總時間：{Object.keys(stylistDurations).length > 0 ? (state.noPreference ? `${totalDuration} 分鐘起（選好日期時段後依實際可安排的美甲師顯示）` : `${totalDuration} 分鐘`) : '依美甲師而定'}
                 </p>
               </div>
 
@@ -805,9 +823,9 @@ function BookingContent() {
                 <p>美甲師：{state.noPreference ? '不指定' : state.stylist?.name}</p>
                 <p>日期：{state.date ? formatDisplayDate(formatDate(state.date)) : '-'}</p>
                 <p>
-                  時間：{state.timeSlot} - {state.timeSlot ? calculateEndTime(state.timeSlot, totalDuration) : '-'}
+                  時間：{state.timeSlot} - {state.timeSlot ? endTimeText(state.timeSlot) : '-'}
                 </p>
-                <p>總時長：{totalDuration} 分鐘</p>
+                <p>總時長：{durationText} 分鐘{slotRange && slotRange.min !== slotRange.max ? '（依實際安排的美甲師而定）' : ''}</p>
               </div>
 
               <button
@@ -834,7 +852,7 @@ function BookingContent() {
                 <p>美甲師：{state.assignedStylistName || (state.noPreference ? '不指定' : state.stylist?.name || '-')}</p>
                 <p>日期：{state.date ? format(state.date, 'yyyy-MM-dd') : '-'}</p>
                 <p>
-                  時間：{state.timeSlot} - {state.timeSlot ? calculateEndTime(state.timeSlot, totalDuration) : '-'}
+                  時間：{state.timeSlot} - {state.finalEndTime || (state.timeSlot ? endTimeText(state.timeSlot) : '-')}
                 </p>
               </div>
             </div>
