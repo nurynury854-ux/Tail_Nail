@@ -43,6 +43,12 @@ const BRANCH_LINE_CONFIGS: Record<string, BranchLineConfig> = {
     notifyTo: env('LINE_BRANCH_5_NOTIFY_TO'),
     oaId: env('LINE_BRANCH_5_OA_ID'),
   },
+  '6': {
+    channelSecret: env('LINE_BRANCH_6_CHANNEL_SECRET') ?? '',
+    channelAccessToken: env('LINE_BRANCH_6_CHANNEL_ACCESS_TOKEN') ?? '',
+    notifyTo: env('LINE_BRANCH_6_NOTIFY_TO'),
+    oaId: env('LINE_BRANCH_6_OA_ID'),
+  },
 }
 
 export function getBranchLineConfig(branchId: string): BranchLineConfig | null {

@@ -158,6 +158,13 @@ export interface BookingFormData {
 
 export const BRANCHES: Branch[] = [
   {
+    id: '6',
+    name: '八德大湳店',
+    address: '桃園市八德區大湳',
+    staff_count: 2,
+    is_active: true,
+  },
+  {
     id: '5',
     name: '八德興仁店',
     address: '桃園市八德區興仁里',
