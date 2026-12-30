@@ -48,8 +48,7 @@ export default function Footer() {
                 { name: '中原店', href: 'https://www.ttailnail.com/zhongyuan-nail/' },
                 { name: '平鎮店', href: 'https://www.ttailnail.com/pingzhen-nail/' },
                 { name: '八德興仁店', href: 'http://ttailnail.com/bade-nail/' },
-                // TODO: 大湳店的分店頁網址還沒給 — 有了就填進 href。
-                { name: '八德大湳店', href: '' },
+                { name: '八德大湳店', href: 'https://www.ttailnail.com/bade-danan-nail/' },
               ].map((branch) => (
                 <div key={branch.name} className="group">
                   {branch.href ? (
