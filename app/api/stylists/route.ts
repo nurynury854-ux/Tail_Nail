@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { hasSupabaseConfig, createAdminClient } from '@/lib/supabase'
 import { isAdminRequest } from '@/lib/adminAuth'
+import { applyDueTransfers, loadPendingTransfers } from '@/lib/stylistTransfers'
 
 // Service-role client: the anon key ships in the browser bundle, so tables are
 // closed to it by RLS and every server read/write goes through this instead.
@@ -17,14 +18,36 @@ export async function GET(request: NextRequest) {
     return NextResponse.json([])
   }
 
+  // Moves whose day has come are carried out here as well as by the daily
+  // cron, so a missed cron run can't leave her at the old branch.
+  await applyDueTransfers(db)
+  const transfers = await loadPendingTransfers(db)
+
   let query = db.from('stylists').select('*').order('name', { ascending: true })
-  if (branchId) query = query.eq('branch_id', branchId)
+  if (branchId) {
+    // Also list stylists moving IN, so customers can already book her here for
+    // dates from her move on (the schedule greys out the dates before it).
+    const incoming = transfers.filter((t) => t.to_branch_id === branchId).map((t) => t.stylist_id)
+    query = incoming.length
+      ? query.or(`branch_id.eq.${branchId},id.in.(${incoming.map((id) => `"${id}"`).join(',')})`)
+      : query.eq('branch_id', branchId)
+  }
   if (activeOnly) query = query.eq('is_active', true)
 
   const { data, error } = await query
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  return NextResponse.json(data || [])
+  // pending_transfer: { to_branch_id, from_branch_id, effective_date } | null
+  const rows = (data || []).map((s) => {
+    const t = transfers.find((x) => x.stylist_id === s.id)
+    return {
+      ...s,
+      pending_transfer: t
+        ? { id: t.id, from_branch_id: t.from_branch_id, to_branch_id: t.to_branch_id, effective_date: t.effective_date }
+        : null,
+    }
+  })
+  return NextResponse.json(rows)
 }
 
 export async function POST(request: NextRequest) {

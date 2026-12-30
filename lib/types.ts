@@ -48,6 +48,8 @@ export interface Stylist {
   is_active: boolean
   grade?: StylistGrade | null
   selection_weight?: StylistWeight | null
+  /** A scheduled move to another branch (GET /api/stylists), if any. */
+  pending_transfer?: { id: string; from_branch_id: string; to_branch_id: string; effective_date: string } | null
 }
 
 export interface BranchWorkingHours {

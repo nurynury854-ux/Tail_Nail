@@ -242,9 +242,9 @@ function BookingContent() {
     return selectedServices.map((s) => s.service_name || s.service_id).join(' + ')
   }, [selectedServices])
 
-  const fetchStylistOffDates = useCallback(async (stylistId: string) => {
+  const fetchStylistOffDates = useCallback(async (stylistId: string, branchId?: string) => {
     try {
-      const res = await fetch(`/api/stylist-schedule?stylist_id=${stylistId}`)
+      const res = await fetch(`/api/stylist-schedule?stylist_id=${stylistId}${branchId ? `&branch_id=${branchId}` : ''}`)
       if (!res.ok) return
       const data = await res.json()
       setWeeklyOffDays(data.weekly_off_days || [])
@@ -351,7 +351,7 @@ function BookingContent() {
     if (step !== 4 || !state.branch) return
     // Fetch stylist off dates (for calendar greying) when a specific stylist is selected
     if (!state.noPreference && state.stylist) {
-      void fetchStylistOffDates(state.stylist.id)
+      void fetchStylistOffDates(state.stylist.id, state.branch?.id)
     }
     // Fetch durations first so totalDuration is correct before slot fetch runs
     void fetchStylistDurations(

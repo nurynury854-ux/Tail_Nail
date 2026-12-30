@@ -3,6 +3,7 @@ import { Booking, SelectedServiceItem, Stylist } from './types'
 import { getMinRequiredGrade, stylistMeetsGrade } from './serviceGrades'
 import { durationForStylist, loadDurationOverrides, StylistRef } from './serviceDurations'
 import { minutesToTime, timeToMinutes } from './bookingUtils'
+import { stylistsAtBranchOnDate } from './stylistTransfers'
 import { buildStylistOverrideMap, effectiveBranchClose, resolveBranchWindow, resolveStylistWindow } from './scheduleUtils'
 
 // The one place that decides whether a stylist can take a booking at a given
@@ -66,16 +67,22 @@ export async function evaluateStylistsForSlot(
     stylistId?: string | null
     /** The booking being moved — it must not conflict with itself. */
     excludeBookingId?: string
+    /**
+     * Check `stylistId` at this branch even though she doesn't work there on
+     * that date yet — used when moving her booking to the branch she is about
+     * to be transferred to, before the transfer itself is saved.
+     */
+    ignoreBranchMembership?: boolean
   },
 ): Promise<SlotEvaluation> {
-  const { branchId, date, startTime, category, services, stylistId, excludeBookingId } = args
+  const { branchId, date, startTime, category, services, stylistId, excludeBookingId, ignoreBranchMembership } = args
 
-  let stylistQuery = db
-    .from('stylists')
-    .select('id, branch_id, name, bio, is_active, grade, selection_weight')
-    .eq('branch_id', branchId)
-    .eq('is_active', true)
-  if (stylistId) stylistQuery = stylistQuery.eq('id', stylistId)
+  // Who works here ON THAT DATE — scheduled transfers included.
+  const STYLIST_COLS = 'id, branch_id, name, bio, is_active, grade, selection_weight'
+  const stylistQuery =
+    ignoreBranchMembership && stylistId
+      ? db.from('stylists').select(STYLIST_COLS).eq('id', stylistId).eq('is_active', true)
+      : stylistsAtBranchOnDate<Stylist>(db, { branchId, date, select: STYLIST_COLS, stylistId })
 
   const [
     { data: dbBranch, error: branchError },

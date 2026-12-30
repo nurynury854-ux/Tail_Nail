@@ -259,8 +259,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '請輸入正確手機格式：09xxxxxxxx' }, { status: 400 })
     }
 
+    // The static list is only the no-database fallback. With Supabase the branch
+    // is validated against the branches table (evaluateStylistsForSlot), so a
+    // branch added from /admin can take bookings without a code change.
     const branch = BRANCHES.find((b) => b.id === branch_id)
-    if (!branch) {
+    if (!branch && (!hasSupabaseConfig || !db)) {
       return NextResponse.json({ error: 'Invalid branch' }, { status: 400 })
     }
 
@@ -299,7 +302,7 @@ export async function POST(request: NextRequest) {
 
       const confirmationMessage = generateConfirmationMessage({
         customerName: customer_name.trim(),
-        branchName: branch.name,
+        branchName: branch!.name,
         serviceLine,
         category: bookingCategory,
         date,

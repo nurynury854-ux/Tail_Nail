@@ -28,6 +28,7 @@ import { formatPrice, formatDuration, calculateEndTime } from '@/lib/bookingUtil
 import { taipeiToday } from '@/lib/dateTW'
 import ReassignBookingModal, { preferenceHint } from '@/components/admin/ReassignBookingModal'
 import StylistDurationsModal from '@/components/admin/StylistDurationsModal'
+import TransferStylistModal from '@/components/admin/TransferStylistModal'
 
 type FilterState = {
   branch_id: string
@@ -160,6 +161,7 @@ export default function AdminPage() {
   // A stylist can't be stopped/removed while customers are still booked with
   // her: this lists them so each can be moved to someone with the time.
   const [durationsFor, setDurationsFor] = useState<Stylist | null>(null)
+  const [transferFor, setTransferFor] = useState<Stylist | null>(null)
   const [removalBlock, setRemovalBlock] = useState<{ stylist: Stylist; bookings: Booking[] } | null>(null)
   const [addForm, setAddForm] = useState<ManualBooking>({
     branch_id: '',
@@ -1160,11 +1162,21 @@ export default function AdminPage() {
                       {s.is_active && !s.grade && (
                         <p className="text-[11px] mt-0.5 text-red-500">未設定等級，客人無法預約她</p>
                       )}
+                      {s.pending_transfer && (
+                        <p className="text-[11px] mt-0.5 text-amber-700">
+                          {s.pending_transfer.effective_date} 起調到{branches.find((b) => b.id === s.pending_transfer!.to_branch_id)?.name || '其他分店'}
+                        </p>
+                      )}
                     </div>
                     <div className="flex flex-wrap justify-end gap-2">
                       <button onClick={() => setDurationsFor(s)} className="text-xs px-2 py-1 rounded bg-blush text-charcoal">
                         操作時間
                       </button>
+                      {s.is_active && (
+                        <button onClick={() => setTransferFor(s)} className="text-xs px-2 py-1 rounded bg-blush text-charcoal">
+                          調店
+                        </button>
+                      )}
                       <button onClick={() => handleToggleStylist(s)} className="text-xs px-2 py-1 rounded bg-blush text-charcoal">
                         {s.is_active ? '停用' : '啟用'}
                       </button>
@@ -1786,6 +1798,18 @@ export default function AdminPage() {
           stylistName={durationsFor.name}
           onClose={() => setDurationsFor(null)}
           onChanged={() => fetchBookings({ silent: true })}
+        />
+      )}
+
+      {transferFor && (
+        <TransferStylistModal
+          stylist={transferFor}
+          branches={branches}
+          onClose={() => setTransferFor(null)}
+          onChanged={() => {
+            fetchMasterData()
+            fetchBookings({ silent: true })
+          }}
         />
       )}
 

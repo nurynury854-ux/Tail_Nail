@@ -48,16 +48,22 @@ export default function Footer() {
                 { name: '中原店', href: 'https://www.ttailnail.com/zhongyuan-nail/' },
                 { name: '平鎮店', href: 'https://www.ttailnail.com/pingzhen-nail/' },
                 { name: '八德興仁店', href: 'http://ttailnail.com/bade-nail/' },
+                // TODO: 大湳店的分店頁網址還沒給 — 有了就填進 href。
+                { name: '八德大湳店', href: '' },
               ].map((branch) => (
                 <div key={branch.name} className="group">
-                  <a
-                    href={branch.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-semibold text-white/90 group-hover:text-rose-light transition-colors text-xs tracking-wide"
-                  >
-                    {branch.name}
-                  </a>
+                  {branch.href ? (
+                    <a
+                      href={branch.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-white/90 group-hover:text-rose-light transition-colors text-xs tracking-wide"
+                    >
+                      {branch.name}
+                    </a>
+                  ) : (
+                    <span className="font-semibold text-white/90 text-xs tracking-wide">{branch.name}</span>
+                  )}
                 </div>
               ))}
             </div>

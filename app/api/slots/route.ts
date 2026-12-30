@@ -5,6 +5,7 @@ import { defaultWorkingHoursByDay, timeToMinutes, minutesToTime } from '@/lib/bo
 import { buildStylistOverrideMap, effectiveBranchClose, getAvailableStylistsForSlot, resolveBranchWindow, resolveStylistWindow } from '@/lib/scheduleUtils'
 import { stylistMeetsGrade } from '@/lib/serviceGrades'
 import { lastBookableDate } from '@/lib/dateTW'
+import { stylistsAtBranchOnDate } from '@/lib/stylistTransfers'
 import { durationForStylist, loadDurationOverrides } from '@/lib/serviceDurations'
 
 // Service-role client: the anon key ships in the browser bundle, so tables are
@@ -99,15 +100,13 @@ export async function GET(request: NextRequest) {
       return jsonNoStore({ error: bookingError.message }, { status: 500 })
     }
 
-    let stylistQuery = db
-      .from('stylists')
-      .select('id, branch_id, name, bio, is_active, grade')
-      .eq('branch_id', branchId)
-      .eq('is_active', true)
-
-    if (stylistId) {
-      stylistQuery = stylistQuery.eq('id', stylistId)
-    }
+    // Who works here on that date — a scheduled transfer counts from its day.
+    const stylistQuery = stylistsAtBranchOnDate<Stylist>(db, {
+      branchId,
+      date,
+      select: 'id, branch_id, name, bio, is_active, grade',
+      stylistId,
+    })
 
     const [{ data: stylists, error: stylistsError }, { data: branchHours, error: branchHoursError }, { data: branchOverride, error: branchOverrideError }] = await Promise.all([
       stylistQuery,
